@@ -6,10 +6,10 @@ import { WebhookDeliveryHistory } from "@/components/WebhookDeliveryHistory";
 
 const mocks = vi.hoisted(() => ({
   wallet: { address: "GA" as string | null, networkMismatch: false },
-  configured: vi.fn(() => true), load: vi.fn(), sign: vi.fn(),
+  configured: vi.fn(() => true), load: vi.fn(), redeliver: vi.fn(), sign: vi.fn(),
 }));
 vi.mock("@/lib/wallet", () => ({ useWallet: () => mocks.wallet }));
-vi.mock("@/lib/api", () => ({ api: { isConfigured: mocks.configured, webhookDeliveries: mocks.load } }));
+vi.mock("@/lib/api", () => ({ api: { isConfigured: mocks.configured, webhookDeliveries: mocks.load, redeliverWebhookDelivery: mocks.redeliver } }));
 vi.mock("@/lib/config", () => ({ config: { networkPassphrase: "Testnet" } }));
 vi.mock("@/lib/sign-webhook-proof", () => ({ signWebhookProof: mocks.sign }));
 const failed = { id: 1, event_id: "charge:abc", status: "pending", http_status: 503, error: "Service unavailable", attempt: 1, retry_at: 1792584000 };
@@ -35,7 +35,8 @@ describe("webhook history controls", () => {
     mocks.wallet.networkMismatch = state === "wrong network";
     render(view()); expect(screen.queryByRole("button")).toBeNull(); expect(mocks.sign).not.toHaveBeenCalled();
   });
-  it("shows separate attempts, explicit failure text, status codes and UTC retries", async () => {
+  it("shows separate attempts, explicit failure text, status codes, UTC retries and redeliver button", async () => {
+    mocks.redeliver.mockResolvedValue(true);
     render(view()); refresh();
     expect(await screen.findByText("Failed — retry pending")).toBeTruthy();
     expect(screen.getByText("Delivered")).toBeTruthy();
@@ -44,6 +45,12 @@ describe("webhook history controls", () => {
     expect(screen.getByText(formatExactTime(failed.retry_at, "en"))).toBeTruthy();
     expect(mocks.sign).toHaveBeenCalledWith(expect.stringContaining('"GA","12"'), "GA");
     expect(mocks.load).toHaveBeenCalledWith("12", expect.objectContaining({ merchant: "GA", signature: "signature" }), expect.any(AbortSignal));
+    
+    const redeliverBtn = screen.getByRole("button", { name: "Redeliver attempt 1" });
+    expect(redeliverBtn).toBeTruthy();
+    fireEvent.click(redeliverBtn);
+    await waitFor(() => expect(mocks.redeliver).toHaveBeenCalledWith("12", 1, expect.objectContaining({ merchant: "GA", signature: "signature" })));
+
     mocks.load.mockResolvedValueOnce([]); refresh();
     expect(await screen.findByText("No deliveries yet.")).toBeTruthy(); expect(screen.queryByText("503")).toBeNull();
   });

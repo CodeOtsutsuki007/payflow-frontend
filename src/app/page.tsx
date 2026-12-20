@@ -14,14 +14,52 @@ import { SubscriberGuide } from "@/components/SubscriberGuide";
 import { shortAddress, XLM, type TokenMeta } from "@/lib/format";
 import { loadTokenMeta } from "@/lib/token";
 
+function useAnimatedCounter(end: number | null, duration: number = 1000): number | null {
+  const [count, setCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (end === null) {
+      setCount(null);
+      return;
+    }
+    let start = 0;
+    const startTime = performance.now();
+
+    const update = (currentTime: number) => {
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(elapsed / duration,
+      1);
+      // easeOutExpo
+      const eased = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
+      const current = Math.floor(start + (end - start) * eased);
+      setCount(current);
+
+      if (progress < 1) {
+        requestAnimationFrame(update);
+      } else {
+        setCount(end);
+      }
+    };
+
+    requestAnimationFrame(update);
+  }, [end, duration]);
+
+  return count;
+}
+
 export default function HomePage() {
-  const { t: tr, formatAmount, formatDate } = useI18n();
+  const { t: tr, formatAmount, formatDate, formatNumber } = useI18n();
   const [stats, setStats] = useState<ProtocolStats | null>(null);
   const [contractPlanCount, setContractPlanCount] = useState<number | null>(null);
   const [recentCharges, setRecentCharges] = useState<RecentCharge[] | null>(null);
   const [tokenMeta, setTokenMeta] = useState<TokenMeta>(XLM);
   const [loaded, setLoaded] = useState(false);
   const { network } = useNetwork();
+
+  const animatedPlans = useAnimatedCounter(stats?.plans ?? contractPlanCount ?? null);
+  const animatedMandates = useAnimatedCounter(stats?.mandates ?? null);
+  const animatedActiveMandates = useAnimatedCounter(stats?.activeMandates ?? null);
+  const animatedCharges = useAnimatedCounter(stats?.charges ?? null);
 
   useEffect(() => {
     const load = async () => {
@@ -30,7 +68,6 @@ export default function HomePage() {
       if (statsValue) {
         setStats(statsValue);
       } else {
-        // Only read contract counters when the indexer API is unreachable (no extra RPC when API works!)
         try {
           const chainStats = await chainProtocolStats(config.readSource);
           setContractPlanCount(chainStats.plans);
@@ -73,28 +110,28 @@ export default function HomePage() {
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           label={tr("Plans")}
-          value={loaded ? (stats?.plans ?? contractPlanCount ?? "—") : "…"}
+          value={loaded ? (animatedPlans !== null ? formatNumber(animatedPlans) : "—") : "…"}
           {...(!stats && contractPlanCount !== null ? { hint: tr("from contract") } : {})}
         />
         <Stat
           label={tr("Mandates")}
-          value={loaded ? (stats?.mandates ?? "—") : "…"}
+          value={loaded ? (animatedMandates !== null ? formatNumber(animatedMandates) : "—") : "…"}
           {...(!stats ? { hint: tr("needs indexer") } : {})}
         />
         <Stat
           label={tr("Active")}
-          value={loaded ? (stats?.activeMandates ?? "—") : "…"}
-          hint={stats ?tr("currently billable") :tr("needs indexer")}
+          value={loaded ? (animatedActiveMandates !== null ? formatNumber(animatedActiveMandates) : "—") : "…"}
+          hint={stats ? tr("currently billable") : tr("needs indexer")}
         />
         <Stat
           label={tr("Charges settled")}
-          value={loaded ? (stats?.charges ?? "—") : "…"}
-          hint={stats ?tr("ledger {0}", { "0": String(stats.lastIndexedLedger) }) :tr("needs indexer")}
+          value={loaded ? (animatedCharges !== null ? formatNumber(animatedCharges) : "—") : "…"}
+          hint={stats ? tr("ledger {0}", { "0": String(stats.lastIndexedLedger) }) : tr("needs indexer")}
         />
       </section>
 
       {loaded && !stats && (
-        <p className="text-sm text-muted">{tr("The indexer is unreachable, so historical activity counters require the indexer.")}{contractPlanCount !== null ?tr(" Plan count is loaded directly from contract state.") : ""}
+        <p className="text-sm text-muted">{tr("The indexer is unreachable, so historical activity counters require the indexer.")}{contractPlanCount !== null ? tr(" Plan count is loaded directly from contract state.") : ""}
         </p>
       )}
 
@@ -107,7 +144,7 @@ export default function HomePage() {
                 className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-edge p-3"
               >
                 <div className="flex items-center gap-3 text-sm">
-                  <span className="font-medium">{charge.plan_name ||tr("Plan #{0}", { "0": charge.plan_id })}</span>
+                  <span className="font-medium">{charge.plan_name || tr("Plan #{0}", { "0": charge.plan_id })}</span>
                   <span className="mono text-xs text-muted">{tr("tx")}</span>
                   <TxLink hash={charge.tx_hash} />
                 </div>

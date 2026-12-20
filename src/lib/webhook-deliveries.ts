@@ -7,6 +7,7 @@ export interface WebhookDelivery {
   error: string | null;
   attempt: number;
   retry_at: number | null;
+  created_at?: number | null;
 }
 
 export function parseWebhookDeliveries(body: unknown): WebhookDelivery[] | null {
@@ -21,7 +22,8 @@ export function parseWebhookDeliveries(body: unknown): WebhookDelivery[] | null 
         !Number.isSafeInteger(row.attempt) || Number(row.attempt) < 1 ||
         !(row.http_status === null || (Number.isInteger(row.http_status) && Number(row.http_status) >= 100 && Number(row.http_status) <= 599)) ||
         !(row.error === null || typeof row.error === "string") ||
-        !(row.retry_at === null || (Number.isSafeInteger(row.retry_at) && Number(row.retry_at) >= 0 && Number(row.retry_at) <= 8640000000000))) return null;
+        !(row.retry_at === null || (Number.isSafeInteger(row.retry_at) && Number.isSafeInteger(row.retry_at) >= 0 && row.retry_at <= 8640000000000)) ||
+        !(row.created_at === undefined || row.created_at === null || (Number.isSafeInteger(row.created_at) && Number.isSafeInteger(row.created_at) >= 0 && row.created_at <= 8640000000000))) return null;
     rows.push(row as unknown as WebhookDelivery);
   }
   // Preserve separate attempts, including a failure followed by success.
@@ -39,4 +41,8 @@ export function deliveryOutcome(row: WebhookDelivery): string {
 /** Read-only, resource- and network-bound proof; see docs/webhook-deliveries.md. */
 export function deliveryHistoryMessage(merchant: string, id: string, timestamp: number, network: string): string {
   return JSON.stringify(["payflow-webhook-deliveries:v1", merchant, id, timestamp, network]);
+}
+
+export function redeliverWebhookMessage(merchant: string, id: string, deliveryId: number, timestamp: number, network: string): string {
+  return JSON.stringify(["payflow-webhook-redeliver:v1", merchant, id, deliveryId, timestamp, network]);
 }
