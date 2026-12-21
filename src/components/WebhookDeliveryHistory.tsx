@@ -22,7 +22,7 @@ function History({ merchant, webhookId }: { merchant: string; webhookId: string 
   const { t: tr, translateMessage, formatExactTime, formatNumber } = useI18n();
   const [rows, setRows] = useState<WebhookDelivery[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [redeliveringId, setRedeliveringId] = useState<number | null>(null);
+  const [redeliveringId, setRedeliveringId] = useState<string | number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
   const mounted = useRef(true);
@@ -59,12 +59,13 @@ function History({ merchant, webhookId }: { merchant: string; webhookId: string 
 
   async function handleRedeliver(rowId: string | number) {
     if (redeliveringId !== null) return;
+    const stringRowId = String(rowId);
     setRedeliveringId(rowId);
     setError(null);
     try {
       const timestamp = Math.floor(Date.now() / 1000);
       const signature = await signWebhookProof(deliveryHistoryMessage(merchant, webhookId, timestamp, config.networkPassphrase), merchant);
-      const success = await api.redeliverWebhook(webhookId, rowId, { merchant, timestamp, signature });
+      const success = await api.redeliverWebhook(webhookId, stringRowId, { merchant, timestamp, signature });
       if (!success) {
         setError(tr("Could not redeliver webhook. Try again."));
       } else {

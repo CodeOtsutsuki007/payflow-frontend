@@ -27,7 +27,7 @@ import {
 } from "@/lib/chain";
 import { config, type ConfiguredToken } from "@/lib/config";
 
-const DEFAULT_TOKENS: readonly ConfiguredToken[] = [
+const DEFAULT_TOKENS: ConfiguredToken[] = [
   {
     id: config.contracts.token,
     symbol: "XLM",
@@ -384,7 +384,7 @@ function AccountInner() {
       decimals: 7,
     })),
   ]);
-  const vaultMeta = metaFor(metas, config.contracts.token);
+  const vaultMeta = metaFor(config.contracts.token, metas);
 
   /** Whether the recipient address and amount are right to submit right now. */
   const recipientDisplayError = fundRecipient.trim()
