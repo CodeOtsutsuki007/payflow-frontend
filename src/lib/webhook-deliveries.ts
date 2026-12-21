@@ -7,6 +7,17 @@ export interface WebhookDelivery {
   error: string | null;
   attempt: number;
   retry_at: number | null;
+  event_type?: string;
+}
+
+export interface OldWebhookDelivery {
+  id: number;
+  event_id: string;
+  status: "pending" | "delivered" | "failed";
+  http_status: number | null;
+  error: string | null;
+  attempt: number;
+  retry_at: number | null;
 }
 
 export function parseWebhookDeliveries(body: unknown): WebhookDelivery[] | null {

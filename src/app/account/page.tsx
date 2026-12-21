@@ -90,6 +90,8 @@ import { loadTokenMeta, metaFor, useTokenMetas } from "@/lib/token";
 import { VirtualList } from "@/components/VirtualList";
 import { cursorPage, TABLE_PAGE_SIZE } from "@/lib/pagination";
 import { AmountInput } from "@/components/AmountInput";
+import { DepositCoverageInput } from "@/components/DepositCoverageInput";
+import { VaultWithdrawPanel } from "@/components/VaultWithdrawPanel";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { confirmTitle } from "@/lib/confirm-title";
 import { observeContractRecord } from "@/lib/contract-compat";
@@ -1401,107 +1403,34 @@ function AccountInner() {
       )}
 
       {!isReadOnly && (
-        <Panel
-          title={tr("Fund your vault")}
-          subtitle={tr(
-            "Charges are debited from this balance. Withdraw at any time — nothing is locked, but a withdrawal can stop upcoming charges: the next one fails if it finds the vault short.",
-          )}
-        >
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="max-[359px]:w-full max-[359px]:min-w-0 min-w-[12rem] flex-1">
-              <AmountInput
-                id="amount"
-                label={tr("Amount ({0})", { "0": vaultMeta.symbol })}
-                value={amount}
-                onChange={setAmount}
-                decimals={vaultMeta.decimals}
-                placeholder="5.0"
-                disabled={busy !== null}
-                hint={
-                  nativeBalance !== null && vaultMeta.symbol === "XLM"
-                    ? tr("Wallet balance: {0}", { "0": formatAmount(nativeBalance, vaultMeta) })
-                    : tr("Accepts 5, 5.0 — and 5,0 where commas are decimals.")
-                }
-                hideError={withdrawError !== null}
-                invalid={withdrawError !== null}
-                {...(withdrawError ? { describedBy: "withdraw-amount-error" } : {})}
-              />
-              {withdrawError && (
-                <InlineError id="withdraw-amount-error">{withdrawError}</InlineError>
-              )}
-            </div>
-            <button
-              type="button"
-              className="btn-ghost"
-              disabled={busy !== null || balance === null || balance === 0n}
-              onClick={() =>
-                setAmount(fromStroops(balance ?? 0n, vaultMeta.decimals, vaultMeta.decimals))
-              }
-              aria-label="Fill the amount with the full vault balance"
-              title={`Withdraw the full balance (${formatAmount(balance ?? 0n, vaultMeta)})`}
-            >
-              Max
-            </button>
-            <button
-              type="button"
-              className="btn-ghost"
-              disabled={busy !== null || nativeBalance === null || nativeBalance === 0n}
-              onClick={() => {
-                // XLM pays the fees and the account's own reserve, so the most
-                // that can be deposited is less than the balance on screen.
-                const fill =
-                  vaultMeta.symbol === "XLM"
-                    ? maxDeposit(nativeBalance ?? 0n)
-                    : (nativeBalance ?? 0n);
-                setAmount(fromStroops(fill, vaultMeta.decimals, vaultMeta.decimals));
-              }}
-              aria-label="Fill the amount with the maximum spendable wallet balance"
-              title={
-                vaultMeta.symbol === "XLM"
-                  ? tr("Fill max spendable balance (leaving the account reserve)")
-                  : tr("Fill full wallet balance")
-              }
-            >
-              Max wallet
-            </button>
-            <LoadingButton
-              variant="primary"
-              loading={busy === "deposit"}
-              loadingText={tr("Depositing…")}
-              disabled={busy !== null || networkMismatch}
-              onClick={() =>
-                void run("deposit", () =>
+        <VaultWithdrawPanel
+          balance={balance}
+          commitment={commitment}
+          vaultMeta={vaultMeta}
+          nativeBalance={nativeBalance}
+          busy={busy}
+          networkMismatch={networkMismatch}
+          onDeposit={async (amt) => {
+            await run("deposit", () =>
                   payflow.deposit(
                     address!,
                     signXdr,
                     config.contracts.token,
-                    parseAmount(amount, vaultMeta.decimals),
+                parseAmount(amt, vaultMeta.decimals),
                   ),
-                )
-              }
-            >
-              {tr("Deposit")}
-            </LoadingButton>
-            <LoadingButton
-              variant="ghost"
-              loading={busy === "withdraw"}
-              loadingText={tr("Withdrawing…")}
-              disabled={busy !== null || networkMismatch || !withdrawCheck.ok}
-              onClick={() =>
-                void run("withdraw", () =>
+            );
+          }}
+          onWithdraw={async (amt) => {
+            await run("withdraw", () =>
                   payflow.withdraw(
                     address!,
                     signXdr,
                     config.contracts.token,
-                    parseAmount(amount, vaultMeta.decimals),
+                parseAmount(amt, vaultMeta.decimals),
                   ),
-                )
-              }
-            >
-              {tr("Withdraw")}
-            </LoadingButton>
-          </div>
-        </Panel>
+            );
+          }}
+        />
       )}
 
       {!isReadOnly && address && fundSupport === true && (
