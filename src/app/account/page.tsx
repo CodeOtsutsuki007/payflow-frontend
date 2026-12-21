@@ -92,6 +92,7 @@ import { cursorPage, TABLE_PAGE_SIZE } from "@/lib/pagination";
 import { AmountInput } from "@/components/AmountInput";
 import { DepositCoverageInput } from "@/components/DepositCoverageInput";
 import { VaultWithdrawPanel } from "@/components/VaultWithdrawPanel";
+import { useModalSwipeSheet } from "@/components/SwipeSheet";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { confirmTitle } from "@/lib/confirm-title";
 import { observeContractRecord } from "@/lib/contract-compat";
