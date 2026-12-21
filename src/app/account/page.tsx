@@ -27,30 +27,7 @@ import {
 } from "@/lib/chain";
 import { config, type ConfiguredToken } from "@/lib/config";
 
-const DEFAULT_TOKENS: ConfiguredToken[] = [
-  {
-    id: config.contracts.token,
-    symbol: "XLM",
-    name: "Stellar Lumens",
-    decimals: 7,
-  },
-  {
-    id: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
-    symbol: "XLM",
-    name: "Stellar Lumens",
-    decimals: 7,
-  },
-  {
-    id: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
-    symbol: "USDC",
-    name: "USD Coin",
-    decimals: 6,
-    classicAsset: {
-      code: "USDC",
-      issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
-    },
-  },
-];
+const DEFAULT_TOKENS: ConfiguredToken[] = config.tokens;
 import { nextChargeAmount, remainingDiscountCharges } from "@/lib/discount";
 import { mandateIsPastDue, mandatePastDueUntil, mandatePauseUntil, mandateSupportsSpendLimit, validateRecipient } from "@/lib/payflow-core";
 // The SDK-backed contract module loads on demand, so the Stellar SDK
@@ -375,16 +352,11 @@ function AccountInner() {
 
   // The vault holds the configured token; each mandate carries the token it
   // was opened against, which the indexer does not report.
-  const metas = useTokenMetas([
-    ...configuredTokens,
-    ...(mandates ?? []).map((m) => ({
-      id: m.token ?? config.contracts.token,
-      symbol: "TOKEN",
-      name: "Token",
-      decimals: 7,
-    })),
-  ]);
-  const vaultMeta = metaFor(config.contracts.token, metas);
+  const defaultTokenMetas = useTokenMetas(DEFAULT_TOKENS);
+  const tokenMetas = useTokenMetas(
+    (mandates ?? []).map((m) => m.token ?? config.contracts.token)
+  );
+  const vaultMeta = metaFor(config.contracts.token, defaultTokenMetas);
 
   /** Whether the recipient address and amount are right to submit right now. */
   const recipientDisplayError = fundRecipient.trim()
