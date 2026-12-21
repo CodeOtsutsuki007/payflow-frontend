@@ -369,9 +369,14 @@ function AccountInner() {
   // The vault holds the configured token; each mandate carries the token it
   // was opened against, which the indexer does not report.
   const metas = useTokenMetas([
-    config.contracts.token,
-    ...configuredTokens.map((t) => t.id),
-    ...(mandates ?? []).map((m) => m.token ?? config.contracts.token),
+    { id: config.contracts.token, symbol: "XLM", name: "Stellar Lumens", decimals: 7 },
+    ...configuredTokens,
+    ...(mandates ?? []).map((m) => ({
+      id: m.token ?? config.contracts.token,
+      symbol: "TOKEN",
+      name: "Token",
+      decimals: 7,
+    })),
   ]);
   const vaultMeta = metaFor(metas, config.contracts.token);
 
