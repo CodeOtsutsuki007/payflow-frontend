@@ -29,6 +29,12 @@ import { config, type ConfiguredToken } from "@/lib/config";
 
 const DEFAULT_TOKENS: readonly ConfiguredToken[] = [
   {
+    id: config.contracts.token,
+    symbol: "XLM",
+    name: "Stellar Lumens",
+    decimals: 7,
+  },
+  {
     id: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
     symbol: "XLM",
     name: "Stellar Lumens",
@@ -92,7 +98,7 @@ import { cursorPage, TABLE_PAGE_SIZE } from "@/lib/pagination";
 import { AmountInput } from "@/components/AmountInput";
 import { DepositCoverageInput } from "@/components/DepositCoverageInput";
 import { VaultWithdrawPanel } from "@/components/VaultWithdrawPanel";
-import { useModalSwipeSheet } from "@/components/SwipeSheet";
+import { BottomSheet } from "@/components/BottomSheet";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { confirmTitle } from "@/lib/confirm-title";
 import { observeContractRecord } from "@/lib/contract-compat";
@@ -370,7 +376,6 @@ function AccountInner() {
   // The vault holds the configured token; each mandate carries the token it
   // was opened against, which the indexer does not report.
   const metas = useTokenMetas([
-    { id: config.contracts.token, symbol: "XLM", name: "Stellar Lumens", decimals: 7 },
     ...configuredTokens,
     ...(mandates ?? []).map((m) => ({
       id: m.token ?? config.contracts.token,

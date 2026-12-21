@@ -57,7 +57,7 @@ function History({ merchant, webhookId }: { merchant: string; webhookId: string 
     }
   }
 
-  async function handleRedeliver(rowId: number) {
+  async function handleRedeliver(rowId: string | number) {
     if (redeliveringId !== null) return;
     setRedeliveringId(rowId);
     setError(null);
