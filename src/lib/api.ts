@@ -635,7 +635,11 @@ export const api = {
     );
     return body?.webhooks ?? null;
   },
-  /** Proposed authenticated read for payflow-backend#140. Never cache proofs. */
+  /** Redeliver a webhook, proposed by payflow-backend#504. */
+  redeliverWebhook: async (merchant: string, webhookId: string, deliveryId: string) => {
+    const headers = await merchantAuthHeaders(merchant);
+    return post<{ ok: boolean }>(`/api/merchants/${merchant}/webhooks/${webhookId}/deliveries/${deliveryId}/redeliver`, {}, { headers });
+  },
   webhookDeliveries: async (
     id: string,
     proof: { merchant: string; timestamp: number; signature: string },
