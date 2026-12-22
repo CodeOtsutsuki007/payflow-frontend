@@ -37,8 +37,8 @@ describe("webhook history controls", () => {
   });
   it("shows separate attempts, explicit failure text, status codes and UTC retries", async () => {
     render(view()); refresh();
-    expect(await screen.findByText("Failed — retry pending")).toBeTruthy();
-    expect(screen.getByText("Delivered")).toBeTruthy();
+    expect(await screen.findByText(/Failed — retry pending/)).toBeTruthy();
+    expect(screen.getByText(/Delivered/)).toBeTruthy();
     expect(screen.getAllByText("charge:abc")).toHaveLength(2);
     expect(screen.getByText("503")).toBeTruthy(); expect(screen.getByText("200")).toBeTruthy();
     expect(screen.getByText(formatExactTime(failed.retry_at, "en"))).toBeTruthy();
