@@ -7,7 +7,10 @@ export interface WebhookDelivery {
   error: string | null;
   attempt: number;
   retry_at: number | null;
+  event_type?: string;
 }
+
+
 
 export function parseWebhookDeliveries(body: unknown): WebhookDelivery[] | null {
   if (!body || typeof body !== "object" || !("deliveries" in body) || !Array.isArray(body.deliveries)) return null;

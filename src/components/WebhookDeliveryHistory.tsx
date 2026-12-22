@@ -22,6 +22,7 @@ function History({ merchant, webhookId }: { merchant: string; webhookId: string 
   const { t: tr, translateMessage, formatExactTime, formatNumber } = useI18n();
   const [rows, setRows] = useState<WebhookDelivery[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [redeliveringId, setRedeliveringId] = useState<string | number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
   const mounted = useRef(true);
@@ -43,7 +44,7 @@ function History({ merchant, webhookId }: { merchant: string; webhookId: string 
       const signature = await signWebhookProof(deliveryHistoryMessage(merchant, webhookId, timestamp, config.networkPassphrase), merchant);
       if (!mounted.current || controller.signal.aborted) return;
       timeout = setTimeout(() => controller.abort(), 15000);
-      const result = await api.webhookDeliveries(webhookId, { merchant, timestamp, signature }, controller.signal);
+      const result = await api.webhookDeliveries(webhookId, merchant, timestamp, signature, controller.signal);
       if (!mounted.current) return;
       if (result === null) setError(tr("Delivery history is unavailable. The backend may not support it yet, the proof may have expired, or the request failed. Try refreshing."));
       else setRows(result);
@@ -53,6 +54,27 @@ function History({ merchant, webhookId }: { merchant: string; webhookId: string 
       if (timeout) clearTimeout(timeout);
       request.current = null;
       if (mounted.current) setBusy(false);
+    }
+  }
+
+  async function handleRedeliver(rowId: string | number) {
+    if (redeliveringId !== null) return;
+    const stringRowId = String(rowId);
+    setRedeliveringId(rowId);
+    setError(null);
+    try {
+      const timestamp = Math.floor(Date.now() / 1000);
+      const signature = await signWebhookProof(deliveryHistoryMessage(merchant, webhookId, timestamp, config.networkPassphrase), merchant);
+      const success = await api.redeliverWebhook(webhookId, stringRowId, { merchant, timestamp, signature });
+      if (!success) {
+        setError(tr("Could not redeliver webhook. Try again."));
+      } else {
+        await refresh();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not sign the redelivery request.");
+    } finally {
+      setRedeliveringId(null);
     }
   }
 
@@ -70,23 +92,56 @@ function History({ merchant, webhookId }: { merchant: string; webhookId: string 
         {rows?.length === 0 && <p className="mt-2 text-sm text-muted">{tr("No deliveries yet.")}</p>}
       </div>
       {rows && rows.length > 0 && (
-        <ol className="mt-3 space-y-2">
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-edge text-xs text-muted">
+                <th className="pb-2 font-medium">{tr("Timestamp")}</th>
+                <th className="pb-2 font-medium">{tr("Event type")}</th>
+                <th className="pb-2 font-medium">{tr("Status")}</th>
+                <th className="pb-2 font-medium">{tr("Response code")}</th>
+                <th className="pb-2 font-medium text-right">{tr("Action")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-edge">
           {rows.map((row, index) => {
             const outcome = deliveryOutcome(row);
+                const isFailed = outcome.startsWith("Failed") || row.status === "failed";
+                const isRedelivering = redeliveringId === row.id;
             return (
-              <li key={`${row.id}:${row.attempt}:${index}`} className="rounded border border-edge p-3 text-sm">
-                <p className="break-all font-medium">{row.event_id}</p>
-                <p className={outcome.startsWith("Failed") ? "text-danger" : "text-soft"}>{translateMessage(outcome)}</p>
-                <dl className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  <div><dt className="text-xs text-muted">{tr("Status code")}</dt><dd>{row.http_status ??tr("No response")}</dd></div>
-                  <div><dt className="text-xs text-muted">{tr("Attempt")}</dt><dd>{formatNumber(row.attempt)}</dd></div>
-                  <div><dt className="text-xs text-muted">{tr("Next retry (UTC)")}</dt><dd className="break-words">{row.status === "pending" && row.retry_at ? formatExactTime(row.retry_at) :tr("None scheduled")}</dd></div>
-                </dl>
-                {row.error && <p className="mt-2 break-words text-danger">{row.error}</p>}
-              </li>
+                  <tr key={`${row.id}:${row.attempt}:${index}`}>
+                    <td className="py-2 pr-3 text-xs text-muted">
+                      {row.retry_at ? formatExactTime(row.retry_at) : formatExactTime(Math.floor(Date.now() / 1000))}
+                    </td>
+                    <td className="py-2 pr-3 font-medium break-all">
+                      {row.event_type || row.event_id}
+                    </td>
+                    <td className="py-2 pr-3">
+                      <span className={isFailed ? "text-danger font-medium" : "text-soft"}>
+                        {translateMessage(isFailed ? "Failed" : "Success")} ({translateMessage(outcome)})
+                      </span>
+                    </td>
+                    <td className="py-2 pr-3">
+                      {row.http_status ?? tr("No response")}
+                    </td>
+                    <td className="py-2 text-right">
+                      {isFailed && (
+                        <button
+                          type="button"
+                          className="btn-ghost text-xs"
+                          disabled={isRedelivering || busy}
+                          onClick={() => void handleRedeliver(row.id)}
+                        >
+                          {isRedelivering ? tr("Redelivering…") : tr("Redeliver")}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
             );
           })}
-        </ol>
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
