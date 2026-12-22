@@ -27,7 +27,7 @@ import {
 } from "@/lib/chain";
 import { config, type ConfiguredToken } from "@/lib/config";
 
-const DEFAULT_TOKENS: ConfiguredToken[] = config.tokens;
+const DEFAULT_TOKENS: readonly ConfiguredToken[] = config.tokens;
 import { nextChargeAmount, remainingDiscountCharges } from "@/lib/discount";
 import { mandateIsPastDue, mandatePastDueUntil, mandatePauseUntil, mandateSupportsSpendLimit, validateRecipient } from "@/lib/payflow-core";
 // The SDK-backed contract module loads on demand, so the Stellar SDK

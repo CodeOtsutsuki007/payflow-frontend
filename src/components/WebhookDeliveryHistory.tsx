@@ -65,7 +65,7 @@ function History({ merchant, webhookId }: { merchant: string; webhookId: string 
     try {
       const timestamp = Math.floor(Date.now() / 1000);
       const signature = await signWebhookProof(deliveryHistoryMessage(merchant, webhookId, timestamp, config.networkPassphrase), merchant);
-      const success = await api.redeliverWebhook(webhookId, stringRowId, timestamp, signature, merchant);
+      const success = await api.redeliverWebhook(webhookId, stringRowId, { merchant, timestamp, signature });
       if (!success) {
         setError(tr("Could not redeliver webhook. Try again."));
       } else {
