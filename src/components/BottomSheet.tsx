@@ -126,6 +126,8 @@ export function BottomSheet({
         className={`w-full max-w-lg rounded-t-2xl border border-edge bg-panel shadow-2xl transition-all duration-300 flex flex-col ${heightClass} ${className}`}
       >
         <div
+          role="button"
+          tabIndex={0}
           className="flex h-8 w-full cursor-grab items-center justify-center touch-none select-none"
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
