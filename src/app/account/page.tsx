@@ -352,7 +352,7 @@ function AccountInner() {
 
   // The vault holds the configured token; each mandate carries the token it
   // was opened against, which the indexer does not report.
-  const defaultTokenMetas = useTokenMetas(DEFAULT_TOKENS);
+  const defaultTokenMetas = useTokenMetas(DEFAULT_TOKENS as unknown as readonly ConfiguredToken[]);
   const tokenMetas = useTokenMetas(
     (mandates ?? []).map((m) => m.token ?? config.contracts.token)
   );
