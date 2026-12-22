@@ -27,7 +27,141 @@ import {
 } from "@/lib/chain";
 import { config, type ConfiguredToken } from "@/lib/config";
 
+
+/**
+ * Past charges with a receipt per row.
+ *
+ * The list itself comes from the indexer and is read-only, so it stays
+ * available to someone viewing an account they do not control. Downloading
+ * writes a standalone HTML file; a transaction's close time is fetched only
+ * when the button is pressed, so opening the page never fires one RPC request
+ * per historical charge.
+ */
+function PaymentHistoryPanel({
+  state,
+  onRetry,
+}: {
+  state: PaymentsState;
+  onRetry: () => void;
+}) {
+  const { t: tr, translateMessage } = useI18n();
+  const [busyHash, setBusyHash] = useState<string | null>(null);
+  const [cursor, setCursor] = useState(0);
+  const visibleRows =
+    state.status === "data" ? cursorPage(state.rows, cursor) : [];
+
+  async function download(record: PaymentRecord) {
+    setBusyHash(record.row.txHash);
+    let receipt = record.receipt;
+    try {
+      const tx = await server.getTransaction(record.row.txHash);
+      if (tx && typeof tx === "object" && "createdAt" in tx && typeof tx.createdAt === "number") {
+        const raw = tx.createdAt;
+        const timestamp = raw > 1e12 ? raw : raw * 1000;
+        receipt = { ...receipt, timestamp, date: formatReceiptDate(timestamp) };
+      }
+    } catch {
+      // RPC history is finite; the receipt still downloads with its ledger
+      // and a dash for the date rather than inventing one.
+    }
+    void downloadReceipt(receipt);
+    setBusyHash(null);
+  }
+
+  return (
+    <Panel
+      title={tr("Payment history")}
+      subtitle={tr("Every settled charge against your subscriptions, with a receipt you can download.")}
+    >
+      {state.status === "loading" ? (
+        <SkeletonRows rows={2} label={tr("Loading payment history")} />
+      ) : state.status === "unavailable" ? (
+        <Notice tone="info">{tr("Payment history requires the payflow indexer (set NEXT_PUBLIC_API_URL). The chain records how many charges each subscription has taken, but not their amounts, fees or transaction hashes, so no receipt can be built from contract state alone.")}</Notice>
+      ) : state.status === "error" ? (
+        <div className="space-y-3">
+          <Notice tone="error">{translateMessage(state.message)}</Notice>
+          <button type="button" className="btn-ghost" onClick={onRetry}>{tr("Retry")}</button>
+        </div>
+      ) : state.rows.length === 0 ? (
+        <Empty title={tr("No charges yet")}>{tr("Charges appear here with a downloadable receipt once they settle on-chain.")}</Empty>
+      ) : (
+        <>
+          <div
+            className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            role="region"
+            aria-label={tr("Payment history table")}
+            tabIndex={0}
+          >
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <caption className="sr-only">{tr("Charges settled against your subscriptions, newest first.")}</caption>
+              <thead>
+                <tr className="border-b border-edge text-muted">
+                  <th scope="col" className="py-2 pr-3 font-medium">{tr("Subscription")}</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">{tr("Ledger")}</th>
+                  <th scope="col" className="py-2 pr-3 text-right font-medium">{tr("Amount")}</th>
+                  <th scope="col" className="py-2 pr-3 text-right font-medium">{tr("Fee")}</th>
+                  <th scope="col" className="py-2 text-right font-medium">{tr("Receipt")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleRows.map((record) => {
+                  const { row } = record;
+                  const label = tr("Receipt for charge {0} on subscription #{1}", {
+                    "0": row.txHash.slice(0, 8),
+                    "1": row.mandateId,
+                  });
+                  return (
+                    <tr key={`${row.mandateId}:${row.txHash}`} className="border-b border-edge last:border-0">
+                      <th scope="row" className="py-2 pr-3 font-medium">#{row.mandateId}</th>
+                      <td className="py-2 pr-3 tabular-nums text-muted">#{row.ledger}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums">{row.amount} {row.token}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums text-muted">{row.fee} {row.token}</td>
+                      <td className="py-2">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <Link
+                            href={`/receipt/?tx=${encodeURIComponent(row.txHash)}&mandate=${row.mandateId}`}
+                            className="btn-ghost text-xs"
+                            aria-label={tr("Open {0}", { "0": label })}
+                          >{tr("View")}</Link>
+                          <button
+                            type="button"
+                            className="btn-ghost text-xs"
+                            disabled={busyHash === row.txHash}
+                            aria-label={tr("Download {0}", { "0": label })}
+                            onClick={() => void download(record)}
+                          >
+                            {busyHash === row.txHash ? tr("Preparing…") : tr("Download")}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {state.rows.length > TABLE_PAGE_SIZE && (
+            <Suspense fallback={null}>
+              <PaginationControl
+                cursor={cursor}
+                limit={TABLE_PAGE_SIZE}
+                total={state.rows.length}
+                onCursorChange={setCursor}
+              />
+            </Suspense>
+          )}
+        </>
+      )}
+    </Panel>
+  );
+}
 const DEFAULT_TOKENS: readonly ConfiguredToken[] = config.tokens;
+
+interface TokenMeta {
+  decimals: number;
+  symbol: string;
+  name: string;
+}
 import { nextChargeAmount, remainingDiscountCharges } from "@/lib/discount";
 import { mandateIsPastDue, mandatePastDueUntil, mandatePauseUntil, mandateSupportsSpendLimit, validateRecipient } from "@/lib/payflow-core";
 // The SDK-backed contract module loads on demand, so the Stellar SDK
@@ -1651,7 +1785,7 @@ function AccountInner() {
                     className="space-y-3"
                     renderItem={(m) => {
                 const terminal = m.status === "Cancelled" || m.status === "Completed";
-                const meta = metaFor(metas, m.token ?? config.contracts.token);
+                const meta = metaFor(tokenMetas, m.token ?? config.contracts.token);
                 const resumeAt = mandatePauseUntil(m);
                 const resumes = resumeDate(resumeAt) && resumeAt ? formatDate(resumeAt) : null;
                 const pastDueUntil = mandatePastDueUntil(m);
