@@ -27,24 +27,141 @@ import {
 } from "@/lib/chain";
 import { config, type ConfiguredToken } from "@/lib/config";
 
-const DEFAULT_TOKENS: readonly ConfiguredToken[] = [
-  {
-    id: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
-    symbol: "XLM",
-    name: "Stellar Lumens",
-    decimals: 7,
-  },
-  {
-    id: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
-    symbol: "USDC",
-    name: "USD Coin",
-    decimals: 6,
-    classicAsset: {
-      code: "USDC",
-      issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
-    },
-  },
-];
+
+/**
+ * Past charges with a receipt per row.
+ *
+ * The list itself comes from the indexer and is read-only, so it stays
+ * available to someone viewing an account they do not control. Downloading
+ * writes a standalone HTML file; a transaction's close time is fetched only
+ * when the button is pressed, so opening the page never fires one RPC request
+ * per historical charge.
+ */
+function PaymentHistoryPanel({
+  state,
+  onRetry,
+}: {
+  state: PaymentsState;
+  onRetry: () => void;
+}) {
+  const { t: tr, translateMessage } = useI18n();
+  const [busyHash, setBusyHash] = useState<string | null>(null);
+  const [cursor, setCursor] = useState(0);
+  const visibleRows =
+    state.status === "data" ? cursorPage(state.rows, cursor) : [];
+
+  async function download(record: PaymentRecord) {
+    setBusyHash(record.row.txHash);
+    let receipt = record.receipt;
+    try {
+      const tx = await server.getTransaction(record.row.txHash);
+      if (tx && typeof tx === "object" && "createdAt" in tx && typeof tx.createdAt === "number") {
+        const raw = tx.createdAt;
+        const timestamp = raw > 1e12 ? raw : raw * 1000;
+        receipt = { ...receipt, timestamp, date: formatReceiptDate(timestamp) };
+      }
+    } catch {
+      // RPC history is finite; the receipt still downloads with its ledger
+      // and a dash for the date rather than inventing one.
+    }
+    void downloadReceipt(receipt);
+    setBusyHash(null);
+  }
+
+  return (
+    <Panel
+      title={tr("Payment history")}
+      subtitle={tr("Every settled charge against your subscriptions, with a receipt you can download.")}
+    >
+      {state.status === "loading" ? (
+        <SkeletonRows rows={2} label={tr("Loading payment history")} />
+      ) : state.status === "unavailable" ? (
+        <Notice tone="info">{tr("Payment history requires the payflow indexer (set NEXT_PUBLIC_API_URL). The chain records how many charges each subscription has taken, but not their amounts, fees or transaction hashes, so no receipt can be built from contract state alone.")}</Notice>
+      ) : state.status === "error" ? (
+        <div className="space-y-3">
+          <Notice tone="error">{translateMessage(state.message)}</Notice>
+          <button type="button" className="btn-ghost" onClick={onRetry}>{tr("Retry")}</button>
+        </div>
+      ) : state.rows.length === 0 ? (
+        <Empty title={tr("No charges yet")}>{tr("Charges appear here with a downloadable receipt once they settle on-chain.")}</Empty>
+      ) : (
+        <>
+          <div
+            className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            role="region"
+            aria-label={tr("Payment history table")}
+            tabIndex={0}
+          >
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <caption className="sr-only">{tr("Charges settled against your subscriptions, newest first.")}</caption>
+              <thead>
+                <tr className="border-b border-edge text-muted">
+                  <th scope="col" className="py-2 pr-3 font-medium">{tr("Subscription")}</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">{tr("Ledger")}</th>
+                  <th scope="col" className="py-2 pr-3 text-right font-medium">{tr("Amount")}</th>
+                  <th scope="col" className="py-2 pr-3 text-right font-medium">{tr("Fee")}</th>
+                  <th scope="col" className="py-2 text-right font-medium">{tr("Receipt")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleRows.map((record) => {
+                  const { row } = record;
+                  const label = tr("Receipt for charge {0} on subscription #{1}", {
+                    "0": row.txHash.slice(0, 8),
+                    "1": row.mandateId,
+                  });
+                  return (
+                    <tr key={`${row.mandateId}:${row.txHash}`} className="border-b border-edge last:border-0">
+                      <th scope="row" className="py-2 pr-3 font-medium">#{row.mandateId}</th>
+                      <td className="py-2 pr-3 tabular-nums text-muted">#{row.ledger}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums">{row.amount} {row.token}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums text-muted">{row.fee} {row.token}</td>
+                      <td className="py-2">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <Link
+                            href={`/receipt/?tx=${encodeURIComponent(row.txHash)}&mandate=${row.mandateId}`}
+                            className="btn-ghost text-xs"
+                            aria-label={tr("Open {0}", { "0": label })}
+                          >{tr("View")}</Link>
+                          <button
+                            type="button"
+                            className="btn-ghost text-xs"
+                            disabled={busyHash === row.txHash}
+                            aria-label={tr("Download {0}", { "0": label })}
+                            onClick={() => void download(record)}
+                          >
+                            {busyHash === row.txHash ? tr("Preparing…") : tr("Download")}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {state.rows.length > TABLE_PAGE_SIZE && (
+            <Suspense fallback={null}>
+              <PaginationControl
+                cursor={cursor}
+                limit={TABLE_PAGE_SIZE}
+                total={state.rows.length}
+                onCursorChange={setCursor}
+              />
+            </Suspense>
+          )}
+        </>
+      )}
+    </Panel>
+  );
+}
+const DEFAULT_TOKENS: readonly ConfiguredToken[] = config.tokens;
+
+interface TokenMeta {
+  decimals: number;
+  symbol: string;
+  name: string;
+}
 import { nextChargeAmount, remainingDiscountCharges } from "@/lib/discount";
 import { mandateIsPastDue, mandatePastDueUntil, mandatePauseUntil, mandateSupportsSpendLimit, validateRecipient } from "@/lib/payflow-core";
 // The SDK-backed contract module loads on demand, so the Stellar SDK
@@ -90,6 +207,9 @@ import { loadTokenMeta, metaFor, useTokenMetas } from "@/lib/token";
 import { VirtualList } from "@/components/VirtualList";
 import { cursorPage, TABLE_PAGE_SIZE } from "@/lib/pagination";
 import { AmountInput } from "@/components/AmountInput";
+import { DepositCoverageInput } from "@/components/DepositCoverageInput";
+import { VaultWithdrawPanel } from "@/components/VaultWithdrawPanel";
+import { BottomSheet } from "@/components/BottomSheet";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { confirmTitle } from "@/lib/confirm-title";
 import { observeContractRecord } from "@/lib/contract-compat";
@@ -366,12 +486,11 @@ function AccountInner() {
 
   // The vault holds the configured token; each mandate carries the token it
   // was opened against, which the indexer does not report.
-  const metas = useTokenMetas([
-    config.contracts.token,
-    ...configuredTokens.map((t) => t.id),
-    ...(mandates ?? []).map((m) => m.token ?? config.contracts.token),
-  ]);
-  const vaultMeta = metaFor(metas, config.contracts.token);
+  const defaultTokenMetas = useTokenMetas(DEFAULT_TOKENS as unknown as readonly ConfiguredToken[]);
+  const tokenMetas = useTokenMetas(
+    (mandates ?? []).map((m) => m.token ?? config.contracts.token)
+  );
+  const vaultMeta = metaFor(config.contracts.token, defaultTokenMetas);
 
   /** Whether the recipient address and amount are right to submit right now. */
   const recipientDisplayError = fundRecipient.trim()
@@ -1401,107 +1520,34 @@ function AccountInner() {
       )}
 
       {!isReadOnly && (
-        <Panel
-          title={tr("Fund your vault")}
-          subtitle={tr(
-            "Charges are debited from this balance. Withdraw at any time — nothing is locked, but a withdrawal can stop upcoming charges: the next one fails if it finds the vault short.",
-          )}
-        >
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="max-[359px]:w-full max-[359px]:min-w-0 min-w-[12rem] flex-1">
-              <AmountInput
-                id="amount"
-                label={tr("Amount ({0})", { "0": vaultMeta.symbol })}
-                value={amount}
-                onChange={setAmount}
-                decimals={vaultMeta.decimals}
-                placeholder="5.0"
-                disabled={busy !== null}
-                hint={
-                  nativeBalance !== null && vaultMeta.symbol === "XLM"
-                    ? tr("Wallet balance: {0}", { "0": formatAmount(nativeBalance, vaultMeta) })
-                    : tr("Accepts 5, 5.0 — and 5,0 where commas are decimals.")
-                }
-                hideError={withdrawError !== null}
-                invalid={withdrawError !== null}
-                {...(withdrawError ? { describedBy: "withdraw-amount-error" } : {})}
-              />
-              {withdrawError && (
-                <InlineError id="withdraw-amount-error">{withdrawError}</InlineError>
-              )}
-            </div>
-            <button
-              type="button"
-              className="btn-ghost"
-              disabled={busy !== null || balance === null || balance === 0n}
-              onClick={() =>
-                setAmount(fromStroops(balance ?? 0n, vaultMeta.decimals, vaultMeta.decimals))
-              }
-              aria-label="Fill the amount with the full vault balance"
-              title={`Withdraw the full balance (${formatAmount(balance ?? 0n, vaultMeta)})`}
-            >
-              Max
-            </button>
-            <button
-              type="button"
-              className="btn-ghost"
-              disabled={busy !== null || nativeBalance === null || nativeBalance === 0n}
-              onClick={() => {
-                // XLM pays the fees and the account's own reserve, so the most
-                // that can be deposited is less than the balance on screen.
-                const fill =
-                  vaultMeta.symbol === "XLM"
-                    ? maxDeposit(nativeBalance ?? 0n)
-                    : (nativeBalance ?? 0n);
-                setAmount(fromStroops(fill, vaultMeta.decimals, vaultMeta.decimals));
-              }}
-              aria-label="Fill the amount with the maximum spendable wallet balance"
-              title={
-                vaultMeta.symbol === "XLM"
-                  ? tr("Fill max spendable balance (leaving the account reserve)")
-                  : tr("Fill full wallet balance")
-              }
-            >
-              Max wallet
-            </button>
-            <LoadingButton
-              variant="primary"
-              loading={busy === "deposit"}
-              loadingText={tr("Depositing…")}
-              disabled={busy !== null || networkMismatch}
-              onClick={() =>
-                void run("deposit", () =>
+        <VaultWithdrawPanel
+          balance={balance}
+          commitment={commitment}
+          vaultMeta={vaultMeta}
+          nativeBalance={nativeBalance}
+          busy={busy}
+          networkMismatch={networkMismatch}
+          onDeposit={async (amt) => {
+            await run("deposit", () =>
                   payflow.deposit(
                     address!,
                     signXdr,
                     config.contracts.token,
-                    parseAmount(amount, vaultMeta.decimals),
+                parseAmount(amt, vaultMeta.decimals),
                   ),
-                )
-              }
-            >
-              {tr("Deposit")}
-            </LoadingButton>
-            <LoadingButton
-              variant="ghost"
-              loading={busy === "withdraw"}
-              loadingText={tr("Withdrawing…")}
-              disabled={busy !== null || networkMismatch || !withdrawCheck.ok}
-              onClick={() =>
-                void run("withdraw", () =>
+            );
+          }}
+          onWithdraw={async (amt) => {
+            await run("withdraw", () =>
                   payflow.withdraw(
                     address!,
                     signXdr,
                     config.contracts.token,
-                    parseAmount(amount, vaultMeta.decimals),
+                parseAmount(amt, vaultMeta.decimals),
                   ),
-                )
-              }
-            >
-              {tr("Withdraw")}
-            </LoadingButton>
-          </div>
-        </Panel>
+            );
+          }}
+        />
       )}
 
       {!isReadOnly && address && fundSupport === true && (
@@ -1739,7 +1785,7 @@ function AccountInner() {
                     className="space-y-3"
                     renderItem={(m) => {
                 const terminal = m.status === "Cancelled" || m.status === "Completed";
-                const meta = metaFor(metas, m.token ?? config.contracts.token);
+                const meta = metaFor(tokenMetas, m.token ?? config.contracts.token);
                 const resumeAt = mandatePauseUntil(m);
                 const resumes = resumeDate(resumeAt) && resumeAt ? formatDate(resumeAt) : null;
                 const pastDueUntil = mandatePastDueUntil(m);
