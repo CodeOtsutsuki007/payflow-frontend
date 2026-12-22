@@ -44,7 +44,7 @@ function History({ merchant, webhookId }: { merchant: string; webhookId: string 
       const signature = await signWebhookProof(deliveryHistoryMessage(merchant, webhookId, timestamp, config.networkPassphrase), merchant);
       if (!mounted.current || controller.signal.aborted) return;
       timeout = setTimeout(() => controller.abort(), 15000);
-      const result = await api.webhookDeliveries(webhookId, { merchant, timestamp, signature }, controller.signal);
+      const result = await api.webhookDeliveries(webhookId, signature, controller.signal);
       if (!mounted.current) return;
       if (result === null) setError(tr("Delivery history is unavailable. The backend may not support it yet, the proof may have expired, or the request failed. Try refreshing."));
       else setRows(result);
