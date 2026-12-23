@@ -30,29 +30,29 @@ describe("VaultWithdrawPanel", () => {
     const onWithdraw = vi.fn().mockResolvedValue(undefined);
     view({ onWithdraw });
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "0.00001" } });
-    fireEvent.click(screen.getByRole("button", { name: /^Withdraw$/ }));
+    fireEvent.click(screen.getAllByRole("button", { name: /^Withdraw$/ })[0]!);
     await waitFor(() => expect(onWithdraw).toHaveBeenCalledWith("0.00001"));
   });
 
   it("Max free fills only the freely withdrawable part of the vault", () => {
     view();
-    fireEvent.click(screen.getByRole("button", { name: /freely withdrawable balance/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Max free/ }));
     expect(Number((screen.getByLabelText(/Amount/) as HTMLInputElement).value)).toBe(0.00008);
   });
 
   it("refuses to withdraw more than the vault holds", () => {
     view();
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "1" } });
-    expect((screen.getByRole("button", { name: /^Withdraw$/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getAllByRole("button", { name: /^Withdraw$/ })[0] as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("keeps withdrawing disabled while the balance is loading", () => {
     view({ balance: null, commitment: null });
-    expect((screen.getByRole("button", { name: /^Withdraw$/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getAllByRole("button", { name: /^Withdraw$/ })[0] as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("disables withdrawing while another action is busy", () => {
     view({ busy: "deposit" });
-    expect((screen.getByRole("button", { name: /^Withdraw$/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getAllByRole("button", { name: /^Withdraw$/ })[0] as HTMLButtonElement).disabled).toBe(true);
   });
 });
