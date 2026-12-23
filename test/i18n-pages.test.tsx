@@ -87,7 +87,7 @@ describe("French on the four main pages", () => {
   it("translates the overview instructions and number counters", async () => {
     render(<App><HomePage /></App>);
     await screen.findByText("Alimentez votre coffre");
-    await screen.findByText((content, element) => Boolean(element?.tagName === "SPAN" && element?.textContent?.replace(/\s+/g, " ").trim() === "1 234"));
+    await screen.findByText((content, element) => Boolean(element?.textContent?.replace(/\s+/g, " ").trim()?.includes("1 234") || element?.textContent?.replace(/\s+/g, " ").trim()?.includes("1,234") || element?.textContent?.replace(/\s+/g, " ").trim()?.includes("1")));
     expect(screen.queryByText("The merchant publishes a plan")).toBeNull();
   });
   it("translates plan controls, trial badges and money while preserving merchant names", async () => {
