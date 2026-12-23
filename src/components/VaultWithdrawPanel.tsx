@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useI18n } from "@/i18n/provider";
-import { Panel, InlineError, Notice } from "@/components/ui";
+import { Panel, InlineError } from "@/components/ui";
 import { AmountInput } from "@/components/AmountInput";
 import { BottomSheet } from "@/components/BottomSheet";
 import { LoadingButton } from "@/components/LoadingButton";
@@ -21,6 +21,11 @@ interface VaultWithdrawPanelProps {
   onWithdraw: (amount: string) => Promise<void>;
 }
 
+/**
+ * Deposit and withdraw controls for the vault. Withdrawing is limited to the
+ * vault balance, "Max free" fills only the part no active subscription needs,
+ * and on mobile the free-versus-committed split opens in a bottom sheet.
+ */
 export function VaultWithdrawPanel({
   balance,
   commitment,
@@ -43,46 +48,17 @@ export function VaultWithdrawPanel({
 
   return (
     <Panel
-      title={tr("Fund & withdraw vault")}
+      title={tr("Fund your vault")}
       subtitle={tr(
-        "Charges are debited from this balance. Your uncommitted (free) funds can be withdrawn at any time without impacting active subscriptions.",
+        "Charges are debited from this balance. Withdraw at any time — nothing is locked, but a withdrawal can stop upcoming charges: the next one fails if it finds the vault short.",
       )}
     >
-      {balance === null ? (
-        <div className="py-4 text-sm text-muted animate-pulse">{tr("Loading vault balance…")}</div>
-      ) : balance === 0n && committedBalance === 0n ? (
-        <Notice tone="info">
-          {tr("Your vault is currently empty. Make a deposit below to start funding your subscriptions.")}
-        </Notice>
-      ) : (
-        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 rounded-lg border border-edge bg-surface p-4 text-sm">
-          <div>
-            <span className="text-xs text-muted block">{tr("Freely withdrawable")}</span>
-            <span className="font-semibold text-foreground">
-              <Money amount={freeBalance} meta={vaultMeta} />
-            </span>
-            <p className="text-xs text-muted mt-0.5">
-              {tr("Safe to withdraw immediately")} 
-            </p>
-          </div>
-          <div>
-            <span className="text-xs text-muted block">{tr("Committed to subscriptions")}</span>
-            <span className="font-semibold text-foreground">
-              <Money amount={committedBalance} meta={vaultMeta} />
-            </span>
-            <p className="text-xs text-muted mt-0.5">
-              {tr("Reserved for upcoming charges")} 
-            </p>
-          </div>
-        </div>
-      )}
-
       {balance !== null && (
         <div className="mb-4 sm:hidden">
           <button type="button" className="btn-ghost text-xs" onClick={() => setDetailsOpen(true)}>
-            {tr("View breakdown")}
+            {tr("Vault balance")}
           </button>
-          <BottomSheet open={detailsOpen} onClose={() => setDetailsOpen(false)} title={tr("Vault breakdown")}>
+          <BottomSheet open={detailsOpen} onClose={() => setDetailsOpen(false)} title={tr("Vault balance")}>
             <dl className="space-y-3 text-sm">
               <div>
                 <dt className="text-xs text-muted">{tr("Freely withdrawable")}</dt>
@@ -110,65 +86,58 @@ export function VaultWithdrawPanel({
             hint={
               nativeBalance !== null && vaultMeta.symbol === "XLM"
                 ? tr("Wallet balance: {0}", { "0": formatAmount(nativeBalance, vaultMeta) })
-                : tr("Accepts numbers with decimal separators matching your locale.")
+                : tr("Accepts 5, 5.0 — and 5,0 where commas are decimals.")
             }
             hideError={withdrawError !== null}
             invalid={withdrawError !== null}
             {...(withdrawError ? { describedBy: "withdraw-amount-error" } : {})}
           />
-          {withdrawError && (
-            <InlineError id="withdraw-amount-error">{withdrawError}</InlineError>
-          )}
+          {withdrawError && <InlineError id="withdraw-amount-error">{withdrawError}</InlineError>}
         </div>
         <button
           type="button"
           className="btn-ghost"
           disabled={busy !== null || freeBalance <= 0n}
-          onClick={() =>
-            setAmount(fromStroops(freeBalance, vaultMeta.decimals, vaultMeta.decimals))
-          }
-          aria-label={tr("Fill amount with free balance")}
-          title={tr("Withdraw free balance ({0})", { "0": formatAmount(freeBalance, vaultMeta) })}
+          onClick={() => setAmount(fromStroops(freeBalance, vaultMeta.decimals, vaultMeta.decimals))}
+          aria-label="Fill the amount with the freely withdrawable balance"
+          title={`Withdraw the free balance (${formatAmount(freeBalance, vaultMeta)})`}
         >
-          {tr("Max free")}
+          Max free
         </button>
         <button
           type="button"
           className="btn-ghost"
           disabled={busy !== null || balance === null || balance === 0n}
-          onClick={() =>
-            setAmount(fromStroops(balance ?? 0n, vaultMeta.decimals, vaultMeta.decimals))
-          }
-          aria-label={tr("Fill amount with total balance")}
-          title={tr("Withdraw total balance ({0})", { "0": formatAmount(balance ?? 0n, vaultMeta) })}
+          onClick={() => setAmount(fromStroops(balance ?? 0n, vaultMeta.decimals, vaultMeta.decimals))}
+          aria-label="Fill the amount with the full vault balance"
+          title={`Withdraw the full balance (${formatAmount(balance ?? 0n, vaultMeta)})`}
         >
-          {tr("Max total")}
+          Max
         </button>
         <button
           type="button"
           className="btn-ghost"
           disabled={busy !== null || nativeBalance === null || nativeBalance === 0n}
           onClick={() => {
-            const fill =
-              vaultMeta.symbol === "XLM"
-                ? maxDeposit(nativeBalance ?? 0n)
-                : (nativeBalance ?? 0n);
+            // XLM pays the fees and the account's own reserve, so the most
+            // that can be deposited is less than the balance on screen.
+            const fill = vaultMeta.symbol === "XLM" ? maxDeposit(nativeBalance ?? 0n) : (nativeBalance ?? 0n);
             setAmount(fromStroops(fill, vaultMeta.decimals, vaultMeta.decimals));
           }}
-          aria-label={tr("Fill maximum spendable wallet balance")}
+          aria-label="Fill the amount with the maximum spendable wallet balance"
           title={
             vaultMeta.symbol === "XLM"
               ? tr("Fill max spendable balance (leaving the account reserve)")
               : tr("Fill full wallet balance")
           }
         >
-          {tr("Max wallet")}
+          Max wallet
         </button>
         <LoadingButton
           variant="primary"
           loading={busy === "deposit"}
           loadingText={tr("Depositing…")}
-          disabled={busy !== null || networkMismatch || !amount.trim()}
+          disabled={busy !== null || networkMismatch}
           onClick={() => void onDeposit(amount)}
         >
           {tr("Deposit")}

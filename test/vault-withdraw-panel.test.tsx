@@ -4,7 +4,9 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { VaultWithdrawPanel } from "@/components/VaultWithdrawPanel";
 import { I18nProvider } from "@/i18n/provider";
 
-const props = {
+type PanelProps = Parameters<typeof VaultWithdrawPanel>[0];
+
+const base: PanelProps = {
   balance: 1000n,
   commitment: { committed: 200n, free: 800n, shortfall: 0n, activeCount: 1 },
   vaultMeta: { symbol: "XLM", decimals: 7 },
@@ -15,37 +17,38 @@ const props = {
   onWithdraw: async () => {},
 };
 
-function view(overrides: Partial<typeof props> & { onWithdraw?: (amount: string) => Promise<void> } = {}) {
+function view(overrides: Partial<PanelProps> = {}) {
   return render(
     <I18nProvider>
-      <VaultWithdrawPanel {...props} {...overrides} />
+      <VaultWithdrawPanel {...base} {...overrides} />
     </I18nProvider>,
   );
 }
 
 describe("VaultWithdrawPanel", () => {
-  it("shows the free versus committed breakdown", () => {
-    view();
-    expect(screen.getByText("Freely withdrawable")).toBeDefined();
-    expect(screen.getByText("Committed to subscriptions")).toBeDefined();
-  });
-
-  it("shows an empty state for an empty vault", () => {
-    view({ balance: 0n, commitment: { committed: 0n, free: 0n, shortfall: 0n, activeCount: 0 } });
-    expect(screen.getByText(/vault is currently empty/i)).toBeDefined();
-  });
-
-  it("shows a loading state while the balance is unknown", () => {
-    view({ balance: undefined as unknown as bigint });
-    expect(screen.getByText(/Loading vault balance/)).toBeDefined();
-  });
-
   it("withdraws the typed amount", async () => {
     const onWithdraw = vi.fn().mockResolvedValue(undefined);
     view({ onWithdraw });
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "0.00001" } });
     fireEvent.click(screen.getByRole("button", { name: /^Withdraw$/ }));
     await waitFor(() => expect(onWithdraw).toHaveBeenCalledWith("0.00001"));
+  });
+
+  it("Max free fills only the freely withdrawable part of the vault", () => {
+    view();
+    fireEvent.click(screen.getByRole("button", { name: /freely withdrawable balance/ }));
+    expect(Number((screen.getByLabelText(/Amount/) as HTMLInputElement).value)).toBe(0.00008);
+  });
+
+  it("refuses to withdraw more than the vault holds", () => {
+    view();
+    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "1" } });
+    expect((screen.getByRole("button", { name: /^Withdraw$/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("keeps withdrawing disabled while the balance is loading", () => {
+    view({ balance: null, commitment: null });
+    expect((screen.getByRole("button", { name: /^Withdraw$/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("disables withdrawing while another action is busy", () => {
