@@ -87,7 +87,7 @@ describe("French on the four main pages", () => {
   it("translates the overview instructions and number counters", async () => {
     render(<App><HomePage /></App>);
     await screen.findByText("Alimentez votre coffre");
-    await screen.findByText((content, element) => Boolean(element?.textContent?.replace(/\s+/g, " ").trim()?.includes("1 234") || element?.textContent?.replace(/\s+/g, " ").trim()?.includes("1,234") || element?.textContent?.replace(/\s+/g, " ").trim()?.includes("1")));
+    await screen.findByText(/^1\s234$/);
     expect(screen.queryByText("The merchant publishes a plan")).toBeNull();
   });
   it("translates plan controls, trial badges and money while preserving merchant names", async () => {
@@ -95,7 +95,7 @@ describe("French on the four main pages", () => {
     await screen.findByText("English merchant name");
     await screen.findByText("Essai gratuit : 3 jours");
     expect(screen.getByLabelText("Période de facturation :")).toBeTruthy();
-    expect(screen.getByText((content, element) => element?.textContent?.replace(/\s+/g, " ").trim() === "1 234,5678")).toBeTruthy();
+    expect(screen.getByText(/^1\s234,5678$/)).toBeTruthy();
     fireEvent.change(screen.getByRole("combobox", { name: "Langue" }), { target: { value: "en" } });
     expect(screen.getByText("English merchant name")).toBeTruthy();
     expect(screen.getByLabelText("Billing period:")).toBeTruthy();
