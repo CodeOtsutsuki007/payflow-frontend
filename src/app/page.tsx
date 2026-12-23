@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/i18n/provider";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, type ProtocolStats, type RecentCharge } from "@/lib/api";
 import { chainProtocolStats } from "@/lib/chain";
@@ -16,36 +16,39 @@ import { shortAddress, XLM, type TokenMeta } from "@/lib/format";
 import { loadTokenMeta } from "@/lib/token";
 import { routes } from "@/lib/routes";
 
-function AnimatedStat({ value, duration = 1000 }: { value: number | string; duration?: number }) {
-  const [displayValue, setDisplayValue] = useState<number>(0);
-
-  useEffect(() => {
-    if (typeof value !== "number") return;
-    let startTimestamp: number | null = null;
-    const startValue = 0;
-    const endValue = value;
-
-    const step = (timestamp: number) => {
-      if (!startTimestamp) startTimestamp = timestamp;
-      const progress = Math.min((timestamp - startTimestamp) / duration, 1);
-      const current = Math.floor(progress * (endValue - startValue) + startValue);
-      setDisplayValue(current);
-      if (progress < 1) {
-        window.requestAnimationFrame(step);
-      } else {
-        setDisplayValue(endValue);
-      }
-    };
-
-    window.requestAnimationFrame(step);
-  }, [value, duration]);
-
-  if (typeof value !== "number") {
-    return <>{value}</>;
-  }
-  return <>{displayValue}</>;
+/** Users who ask for reduced motion, and environments without matchMedia, get the final number at once. */
+function prefersReducedMotion(): boolean {
+  return typeof window === "undefined" || typeof window.matchMedia !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+/** Ticks a counter up to its value, and from the previous value when a live update lands. */
+function AnimatedStat({ value, duration = 1000 }: { value: number; duration?: number }) {
+  const [displayValue, setDisplayValue] = useState<number>(() => (prefersReducedMotion() ? value : 0));
+  const shown = useRef(displayValue);
+
+  useEffect(() => {
+    if (prefersReducedMotion()) {
+      shown.current = value;
+      setDisplayValue(value);
+      return;
+    }
+    const from = shown.current;
+    let frame = 0;
+    let start: number | null = null;
+    const step = (timestamp: number) => {
+      if (start === null) start = timestamp;
+      const progress = Math.min((timestamp - start) / duration, 1);
+      const current = progress < 1 ? Math.floor(from + progress * (value - from)) : value;
+      shown.current = current;
+      setDisplayValue(current);
+      if (progress < 1) frame = window.requestAnimationFrame(step);
+    };
+    frame = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(frame);
+  }, [value, duration]);
+
+  return <>{displayValue}</>;
+}
 export default function HomePage() {
   const { t: tr, formatAmount, formatDate } = useI18n();
   const [stats, setStats] = useState<ProtocolStats | null>(null);
