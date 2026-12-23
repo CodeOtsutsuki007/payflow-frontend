@@ -15,7 +15,7 @@ const props = {
   onWithdraw: async () => {},
 };
 
-function view(overrides: Partial<typeof props & { balance: bigint | undefined }> & { onWithdraw?: (amount: string) => Promise<void> } = {}) {
+function view(overrides: Partial<{ balance: bigint | null; commitment: any; vaultMeta: any; nativeBalance: bigint | null; busy: string | null; networkMismatch: boolean; onDeposit: (amount: string) => Promise<void>; onWithdraw: (amount: string) => Promise<void>; }> = {}) {
   return render(
     <I18nProvider>
       <VaultWithdrawPanel {...props} {...overrides} />
@@ -42,7 +42,7 @@ describe("VaultWithdrawPanel", () => {
 
   it("withdraws the typed amount", async () => {
     const onWithdraw = vi.fn().mockResolvedValue(undefined);
-    view({ onWithdraw: async (val) => { await onWithdraw(val); } });
+    view({ onWithdraw: async (val: string) => { await onWithdraw(val); } });
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "0.00001" } });
     fireEvent.click(screen.getByRole("button", { name: /Withdraw/ }));
     await waitFor(() => expect(onWithdraw).toHaveBeenCalledWith("0.00001"));
