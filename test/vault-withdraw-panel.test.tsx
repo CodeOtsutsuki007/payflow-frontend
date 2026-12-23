@@ -15,7 +15,7 @@ const props = {
   onWithdraw: async () => {},
 };
 
-function view(overrides: Partial<typeof props> & { onWithdraw?: (amount: string) => Promise<void> } = {}) {
+function view(overrides: Partial<typeof props> & { onWithdraw?: (amount: string | null | undefined) => Promise<void> } = {}) {
   return render(
     <I18nProvider>
       <VaultWithdrawPanel {...props} {...overrides} />
@@ -36,7 +36,7 @@ describe("VaultWithdrawPanel", () => {
   });
 
   it("shows a loading state while the balance is unknown", () => {
-    view({ balance: null as unknown as bigint | null });
+    view({ balance: undefined });
     expect(screen.getByText(/Loading vault balance/)).toBeDefined();
   });
 
