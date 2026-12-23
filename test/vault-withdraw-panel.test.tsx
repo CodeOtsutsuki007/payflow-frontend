@@ -36,7 +36,7 @@ describe("VaultWithdrawPanel", () => {
   });
 
   it("shows a loading state while the balance is unknown", () => {
-    view({ balance: null });
+    view({ balance: undefined as unknown as bigint });
     expect(screen.getByText(/Loading vault balance/)).toBeDefined();
   });
 
@@ -49,7 +49,7 @@ describe("VaultWithdrawPanel", () => {
   });
 
   it("disables withdrawing while another action is busy", () => {
-    view({ busy: "deposit" });
+    view({ busy: "deposit" as any });
     expect((screen.getByRole("button", { name: /^Withdraw$/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
