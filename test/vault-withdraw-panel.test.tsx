@@ -36,7 +36,7 @@ describe("VaultWithdrawPanel", () => {
   });
 
   it("shows a loading state while the balance is unknown", () => {
-    view({ balance: undefined as unknown as bigint });
+    view({ balance: null as unknown as bigint });
     expect(screen.getByText(/Loading vault balance/)).toBeDefined();
   });
 
