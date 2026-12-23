@@ -4,16 +4,16 @@ import { useState } from "react";
 import { useI18n } from "@/i18n/provider";
 import { Panel, InlineError, Notice } from "@/components/ui";
 import { AmountInput } from "@/components/AmountInput";
+import { BottomSheet } from "@/components/BottomSheet";
 import { LoadingButton } from "@/components/LoadingButton";
 import { Money } from "@/components/Money";
-import { checkWithdraw, fromStroops, maxDeposit } from "@/lib/format";
-import type { ConfiguredToken } from "@/lib/config";
+import { checkWithdraw, fromStroops, maxDeposit, type TokenMeta } from "@/lib/format";
 import type { VaultCommitment } from "@/lib/vault";
 
 interface VaultWithdrawPanelProps {
   balance: bigint | null;
   commitment: VaultCommitment | null;
-  vaultMeta: ConfiguredToken;
+  vaultMeta: TokenMeta;
   nativeBalance: bigint | null;
   busy: string | null;
   networkMismatch: boolean;
@@ -31,8 +31,9 @@ export function VaultWithdrawPanel({
   onDeposit,
   onWithdraw,
 }: VaultWithdrawPanelProps) {
-  const { t: tr, checkAmount, formatAmount, localeTag } = useI18n();
+  const { t: tr, formatAmount, localeTag } = useI18n();
   const [amount, setAmount] = useState("");
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const withdrawCheck = checkWithdraw(amount, balance, vaultMeta.decimals, localeTag);
   const withdrawError = amount.trim() !== "" && !withdrawCheck.ok ? withdrawCheck.message : null;
@@ -73,6 +74,26 @@ export function VaultWithdrawPanel({
               {tr("Reserved for upcoming charges")} 
             </p>
           </div>
+        </div>
+      )}
+
+      {balance !== null && (
+        <div className="mb-4 sm:hidden">
+          <button type="button" className="btn-ghost text-xs" onClick={() => setDetailsOpen(true)}>
+            {tr("View breakdown")}
+          </button>
+          <BottomSheet open={detailsOpen} onClose={() => setDetailsOpen(false)} title={tr("Vault breakdown")}>
+            <dl className="space-y-3 text-sm">
+              <div>
+                <dt className="text-xs text-muted">{tr("Freely withdrawable")}</dt>
+                <dd className="font-semibold"><Money amount={freeBalance} meta={vaultMeta} /></dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">{tr("Committed to subscriptions")}</dt>
+                <dd className="font-semibold"><Money amount={committedBalance} meta={vaultMeta} /></dd>
+              </div>
+            </dl>
+          </BottomSheet>
         </div>
       )}
 

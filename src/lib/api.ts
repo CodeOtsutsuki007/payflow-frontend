@@ -640,6 +640,7 @@ export const api = {
     const headers = await merchantAuthHeaders(merchant);
     return post<{ ok: boolean }>(`/api/merchants/${merchant}/webhooks/${webhookId}/deliveries/${deliveryId}/redeliver`, {}, { headers });
   },
+  /** Proposed authenticated read for payflow-backend#140. Never cache proofs. */
   webhookDeliveries: async (
     id: string,
     proof: { merchant: string; timestamp: number; signature: string },

@@ -10,8 +10,6 @@ export interface WebhookDelivery {
   event_type?: string;
 }
 
-
-
 export function parseWebhookDeliveries(body: unknown): WebhookDelivery[] | null {
   if (!body || typeof body !== "object" || !("deliveries" in body) || !Array.isArray(body.deliveries)) return null;
   const rows: WebhookDelivery[] = [];
