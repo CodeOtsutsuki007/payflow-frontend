@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import dynamic from "next/dynamic";
-import { api, checkWebhookUrl, type ApiChargeAttempt, type ApiMandate, type ApiPlan, type ApiWebhook, type MerchantSummary } from "@/lib/api";
+import { api, checkWebhookUrl, type ApiChargeAttempt, type ApiMandate, type ApiPlan, type ApiWebhook, type MerchantSummary, type StreamEvent } from "@/lib/api";
 import { buildCsv, buildMonthlyRevenueCsv, buildSubscribersCsv, downloadCsv, exportFilename, monthlyRevenueFilename, subscribersFilename, type ChargeRow, type MonthlyRevenueRow, type SubscriberRow } from "@/lib/csv";
 import { fillBuckets, parseRevenue, type BucketSize, type RevenuePoint } from "@/lib/revenue";
 import { parseMerchantChurn, type MerchantChurnMonth } from "@/lib/churn";
@@ -54,7 +54,7 @@ import {
   type MerchantProfile,
 } from "@/lib/profile";
 import { useWallet } from "@/lib/wallet";
-import { feeSplit, fromStroops, type FeeSplit, type TokenMeta } from "@/lib/format";
+import{ feeSplit, fromStroops, type FeeSplit, type TokenMeta } from "@/lib/format";
 import { metaFor, useTokenMetas } from "@/lib/token";
 import { supportsTrials, TRIAL_OPTIONS } from "@/lib/trial";
 import { CUSTOM_PERIOD, DEFAULT_PERIOD, PERIOD_PRESETS, PERIOD_UNITS, checkCustomPeriod, checkPeriodSeconds, type PeriodCheck } from "@/lib/period";
@@ -993,7 +993,6 @@ export default function MerchantPage() {
   const [periodCount, setPeriodCount] = useState("");
   const [periodUnit, setPeriodUnit] = useState("day");
   const [trial, setTrial] = useState(0);
-  const [activateAt, setActivateAt] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   // Ending is permanent, so the End button asks for a second click.
   const [confirmEnd, setConfirmEnd] = useState<number | null>(null);
@@ -2074,26 +2073,6 @@ export default function MerchantPage() {
               </select>
             </div>
           )}
-          <div className="max-[359px]:w-full max-[359px]:min-w-0 min-w-[14rem] flex-1">
-            <label className="label" htmlFor="activate-at">{tr("Schedule activation (optional)")}</label>
-            <input
-              id="activate-at"
-              type="datetime-local"
-              className="input"
-              value={activateAt}
-              onChange={(e) => setActivateAt(e.target.value)}
-              disabled={busy !== null}
-            />
-            {activateAt && (() => {
-              const ms = new Date(activateAt).getTime() - Date.now();
-              const hours = Math.round(ms / 3_600_000);
-              return (
-                <p className="mt-1 text-xs text-muted">
-                  {hours > 0 ? tr("Activates in {0} hours", { "0": String(hours) }) : tr("Activation time is in the past.")}
-                </p>
-              );
-            })()}
-          </div>
           <button
             type="button"
             className="btn-primary"
@@ -2124,31 +2103,6 @@ export default function MerchantPage() {
           >
             {busy === "create" ?tr("Publishing…") :tr("Publish plan")}
           </button>
-          {activateAt && (
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={
-                busy !== null || networkMismatch || nameTooLong || !priceCheck.ok || !periodCheck.ok
-              }
-              onClick={() => {
-                if (!priceCheck.ok || !periodCheck.ok) return;
-                const activateAtSeconds = BigInt(Math.floor(new Date(activateAt).getTime() / 1000));
-                void run("schedule", () =>
-                  payflow.schedulePlan(address, signXdr, {
-                    token: selectedToken,
-                    amount: priceCheck.stroops,
-                    period: periodCheck.seconds,
-                    name: name.trim(),
-                    activate_at: activateAtSeconds,
-                    ...(trialSupported ? { trial } : {}),
-                  }),
-                );
-              }}
-            >
-              {busy === "schedule" ? tr("Scheduling…") : tr("Schedule plan")}
-            </button>
-          )}
         </div>
 
         <p
