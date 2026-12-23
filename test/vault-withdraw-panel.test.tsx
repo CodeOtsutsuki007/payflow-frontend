@@ -36,7 +36,7 @@ describe("VaultWithdrawPanel", () => {
 
   it("Max free fills only the freely withdrawable part of the vault", () => {
     view();
-    fireEvent.click(screen.getByRole("button", { name: /Fill the amount with the freely withdrawable balance/ }));
+    fireEvent.click(screen.getAllByRole("button", { name: /Fill the amount with the freely withdrawable balance/ })[0]!);
     expect(Number((screen.getByLabelText(/Amount/) as HTMLInputElement).value)).toBe(0.00008);
   });
 
