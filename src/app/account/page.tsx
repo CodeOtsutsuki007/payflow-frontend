@@ -5,7 +5,7 @@ import { InfoTip } from "@/components/Tooltip";
 import { useI18n } from "@/i18n/provider";
 import { useAccountData, type PaymentRecord, type PaymentsState } from "@/hooks/useAccountData";
 
-import { lazy, Suspense, startTransition, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 // `/base` is the SDK without the RPC client or transaction builder: StrKey is
