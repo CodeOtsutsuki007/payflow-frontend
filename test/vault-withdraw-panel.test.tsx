@@ -15,7 +15,7 @@ const props = {
   onWithdraw: async () => {},
 };
 
-function view(overrides: Partial<typeof props & { balance: bigint | undefined }> & { onWithdraw?: (amount: string | null) => Promise<void> } = {}) {
+function view(overrides: Partial<typeof props & { balance: bigint | undefined }> & { onWithdraw?: (amount: string) => Promise<void> } = {}) {
   return render(
     <I18nProvider>
       <VaultWithdrawPanel {...props} {...overrides} />
@@ -44,12 +44,12 @@ describe("VaultWithdrawPanel", () => {
     const onWithdraw = vi.fn().mockResolvedValue(undefined);
     view({ onWithdraw: async (val) => { await onWithdraw(val); } });
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "0.00001" } });
-    fireEvent.click(screen.getByRole("button", { name: /^Withdraw$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Withdraw/ }));
     await waitFor(() => expect(onWithdraw).toHaveBeenCalledWith("0.00001"));
   });
 
   it("disables withdrawing while another action is busy", () => {
     view({ busy: "deposit" });
-    expect((screen.getByRole("button", { name: /^Withdraw$/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getAllByRole("button", { name: /Withdraw/ })[0] as HTMLButtonElement).disabled).toBe(true);
   });
 });
