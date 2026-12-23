@@ -23,6 +23,7 @@ function prefersReducedMotion(): boolean {
 
 /** Ticks a counter up to its value, and from the previous value when a live update lands. */
 function AnimatedStat({ value, duration = 1000 }: { value: number; duration?: number }) {
+  const { formatNumber } = useI18n();
   const [displayValue, setDisplayValue] = useState<number>(() => (prefersReducedMotion() ? value : 0));
   const shown = useRef(displayValue);
 
@@ -47,7 +48,7 @@ function AnimatedStat({ value, duration = 1000 }: { value: number; duration?: nu
     return () => window.cancelAnimationFrame(frame);
   }, [value, duration]);
 
-  return <>{displayValue}</>;
+  return <>{formatNumber(displayValue)}</>;
 }
 export default function HomePage() {
   const { t: tr, formatAmount, formatDate } = useI18n();
