@@ -10,21 +10,6 @@ if (existsSync("./embed")) {
 
 /** @type {import('next').NextConfig} */
 
-// GitHub Pages serves a project site from /<repo>, so assets need a basePath.
-// Vercel and local dev serve from the root and set nothing.
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-
-function httpOrigin(value) {
-  if (!value?.trim()) return null;
-  try {
-    const url = new URL(value.trim());
-    return ["http:", "https:", "ws:", "wss:"].includes(url.protocol)
-      ? url.origin
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 const connectSources = [
   process.env.NEXT_PUBLIC_SOROBAN_RPC_URL ?? "https://soroban-testnet.stellar.org",
@@ -43,6 +28,23 @@ const connectSources = [
 ]
   .map(httpOrigin)
   .filter(Boolean);
+// GitHub Pages serves a project site from /<repo>, so assets need a basePath.
+// Vercel and local dev serve from the root and set nothing.
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
+function httpOrigin(value) {
+  if (!value?.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    return ["http:", "https:", "ws:", "wss:"].includes(url.protocol)
+      ? url.origin
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+
 
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 const appVersion = process.env.NEXT_PUBLIC_APP_VERSION || pkg.version || "";
