@@ -5,13 +5,13 @@ import { InfoTip } from "@/components/Tooltip";
 import { useI18n } from "@/i18n/provider";
 import { useAccountData, type PaymentRecord, type PaymentsState } from "@/hooks/useAccountData";
 
-import { lazy, Suspense, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 // `/base` is the SDK without the RPC client or transaction builder: StrKey is
 // a self-contained checksum helper, so importing it must not cost a bundle.
 import { StrKey } from "@stellar/stellar-sdk/base";
-import { api, type ApiMandate, type ApiVaultEvent, type StreamEvent } from "@/lib/api";
+import { api, type ApiMandate } from "@/lib/api";
 import { buildUpcomingChargesCalendar, CALENDAR_FILENAME } from "@/lib/calendar";
 import {
   buildPaymentsCsv,
@@ -21,7 +21,6 @@ import {
 } from "@/lib/csv";
 import {
   chainMandatesOf,
-  sortVaultEventsNewestFirst,
   vaultEventLabel,
   vaultEventTone,
 } from "@/lib/chain";
@@ -54,10 +53,8 @@ import { mandatePendingTransfer, mandateSupportsTransfer } from "@/lib/payflow-c
 import { groupMandatesByStatus, mandateStatus } from "@/lib/mandate-status";
 import { createdAtDate, paymentDateRange, paymentRow, sortPaymentsNewestFirst } from "@/lib/payments";
 import {
-  buildReceiptData,
   downloadReceipt,
   formatReceiptDate,
-  type ReceiptData,
 } from "@/lib/receipt";
 import { vaultCommitment } from "@/lib/vault";
 import { useWallet } from "@/lib/wallet";
@@ -89,7 +86,7 @@ import { AmountInput } from "@/components/AmountInput";
 import { VaultWithdrawPanel } from "@/components/VaultWithdrawPanel";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { confirmTitle } from "@/lib/confirm-title";
-import { observeContractRecord } from "@/lib/contract-compat";
+
 
 import { ContractVersionNotice } from "@/components/ContractVersionNotice";
 import { SyncLagIndicator } from "@/components/SyncLagIndicator";
