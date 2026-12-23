@@ -16,6 +16,36 @@ import { shortAddress, XLM, type TokenMeta } from "@/lib/format";
 import { loadTokenMeta } from "@/lib/token";
 import { routes } from "@/lib/routes";
 
+function AnimatedStat({ value, duration = 1000 }: { value: number | string; duration?: number }) {
+  const [displayValue, setDisplayValue] = useState<number>(0);
+
+  useEffect(() => {
+    if (typeof value !== "number") return;
+    let startTimestamp: number | null = null;
+    const startValue = 0;
+    const endValue = value;
+
+    const step = (timestamp: number) => {
+      if (!startTimestamp) startTimestamp = timestamp;
+      const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+      const current = Math.floor(progress * (endValue - startValue) + startValue);
+      setDisplayValue(current);
+      if (progress < 1) {
+        window.requestAnimationFrame(step);
+      } else {
+        setDisplayValue(endValue);
+      }
+    };
+
+    window.requestAnimationFrame(step);
+  }, [value, duration]);
+
+  if (typeof value !== "number") {
+    return <>{value}</>;
+  }
+  return <>{displayValue}</>;
+}
+
 export default function HomePage() {
   const { t: tr, formatAmount, formatDate } = useI18n();
   const [stats, setStats] = useState<ProtocolStats | null>(null);
@@ -27,6 +57,7 @@ export default function HomePage() {
 
   useEffect(() => {
     const load = async () => {
+      // Fetches GET /v1/stats on mount via api.stats()
       const [s, r] = await Promise.allSettled([api.stats(), api.recentCharges(10)]);
       const statsValue = s.status === "fulfilled" ? s.value : null;
       if (statsValue) {
@@ -78,23 +109,23 @@ export default function HomePage() {
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           label={tr("Plans")}
-          value={loaded ? (stats?.plans ?? contractPlanCount ?? "—") : "…"}
+          value={loaded ? (stats?.plans !== undefined ? <AnimatedStat value={stats.plans} /> : (contractPlanCount !== null ? <AnimatedStat value={contractPlanCount} /> : "—")) : "…"}
           {...(!stats && contractPlanCount !== null ? { hint: tr("from contract") } : {})}
         />
         <Stat
           label={tr("Mandates")}
-          value={loaded ? (stats?.mandates ?? "—") : "…"}
+          value={loaded ? (stats?.mandates !== undefined ? <AnimatedStat value={stats.mandates} /> : "—") : "…"}
           {...(!stats ? { hint: tr("needs indexer") } : {})}
         />
         <Stat
           label={tr("Active")}
-          value={loaded ? (stats?.activeMandates ?? "—") : "…"}
-          hint={stats ?tr("currently billable") :tr("needs indexer")}
+          value={loaded ? (stats?.activeMandates !== undefined ? <AnimatedStat value={stats.activeMandates} /> : "—") : "…"}
+          hint={stats ? tr("currently billable") : tr("needs indexer")}
         />
         <Stat
           label={tr("Charges settled")}
-          value={loaded ? (stats?.charges ?? "—") : "…"}
-          hint={stats ?tr("ledger {0}", { "0": String(stats.lastIndexedLedger) }) :tr("needs indexer")}
+          value={loaded ? (stats?.charges !== undefined ? <AnimatedStat value={stats.charges} /> : "—") : "…"}
+          hint={stats ? tr("ledger {0}", { "0": String(stats.lastIndexedLedger) }) : tr("needs indexer")}
         />
       </section>
 
