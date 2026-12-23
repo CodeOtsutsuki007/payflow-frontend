@@ -15,7 +15,7 @@ const props = {
   onWithdraw: async () => {},
 };
 
-function view(overrides: Partial<{ balance: bigint | null; commitment: any; vaultMeta: any; nativeBalance: bigint | null; busy: string | null; networkMismatch: boolean; onDeposit: (amount: string) => Promise<void>; onWithdraw: (amount: string) => Promise<void>; }> = {}) {
+function view(overrides: Partial<{ balance: bigint | null | undefined; commitment: any; vaultMeta: any; nativeBalance: bigint | null; busy: string | null; networkMismatch: boolean; onDeposit: (amount: string) => Promise<void>; onWithdraw: (amount: string) => Promise<void>; }> = {}) {
   return render(
     <I18nProvider>
       <VaultWithdrawPanel {...props} {...overrides} />
