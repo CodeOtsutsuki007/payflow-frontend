@@ -135,7 +135,7 @@ export function BottomSheet({
           onMouseDown={handleTouchStart}
           onMouseMove={handleTouchMove}
           onMouseUp={handleTouchEnd}
-          aria-label={tr("Draggable handle")}
+          aria-label={"Draggable handle"}
         >
           <div className="h-1.5 w-12 rounded-full bg-muted/40" />
         </div>

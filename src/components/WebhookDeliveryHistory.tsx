@@ -64,10 +64,10 @@ function History({ merchant, webhookId }: { merchant: string; webhookId: string 
     try {
       const result = await api.redeliverWebhook(merchant, webhookId, String(row.id));
       if (!mounted.current) return;
-      if (!result?.ok) setError(tr("Could not redeliver webhook. Try again."));
+      if (!result?.ok) setError("Could not redeliver webhook. Try again.");
       else await refresh();
     } catch (err) {
-      if (mounted.current) setError(err instanceof Error ? err.message : tr("Could not redeliver webhook. Try again."));
+      if (mounted.current) setError(err instanceof Error ? err.message : "Could not redeliver webhook. Try again.");
     } finally {
       if (mounted.current) setRedelivering(null);
     }
@@ -103,7 +103,7 @@ function History({ merchant, webhookId }: { merchant: string; webhookId: string 
                 {row.error && <p className="mt-2 break-words text-danger">{row.error}</p>}
                 {outcome.startsWith("Failed") && (
                   <button type="button" className="btn-ghost mt-2 text-xs" disabled={busy || redelivering !== null} onClick={() => void redeliver(row)}>
-                    {redelivering === row.id ? tr("Redelivering…") : tr("Redeliver")}
+                    {redelivering === row.id ? "Redelivering…" : "Redeliver"}
                   </button>
                 )}
               </li>

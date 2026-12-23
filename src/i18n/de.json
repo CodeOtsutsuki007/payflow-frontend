@@ -1148,9 +1148,5 @@
   "Desktop": "Desktop",
   "Mobile": "Mobil",
   "Plan subscribe page live preview": "Live-Vorschau der Abonnementseite des Tarifs",
-  "We couldn't load this section.": "Dieser Bereich konnte nicht geladen werden.",
-  "Draggable handle": "Ziehbarer Griff",
-  "Could not redeliver webhook. Try again.": "Webhook konnte nicht erneut zugestellt werden. Versuchen Sie es erneut.",
-  "Redelivering…": "Wird erneut zugestellt…",
-  "Redeliver": "Erneut zustellen"
+  "We couldn't load this section.": "Dieser Bereich konnte nicht geladen werden."
 }
