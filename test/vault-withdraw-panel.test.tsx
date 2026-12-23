@@ -15,7 +15,10 @@ const props = {
   onWithdraw: async () => {},
 };
 
-function view(overrides: Partial<{ balance: bigint | null | undefined; commitment: any; vaultMeta: any; nativeBalance: bigint | null; busy: string | null; networkMismatch: boolean; onDeposit: (amount: string) => Promise<void>; onWithdraw: (amount: string) => Promise<void>; }> = {}) {
+import type { VaultCommitment } from "@/lib/vault";
+import type { TokenMeta } from "@/lib/format";
+
+function view(overrides: Partial<{ balance: bigint | null | undefined; commitment: VaultCommitment | null; vaultMeta: TokenMeta; nativeBalance: bigint | null; busy: string | null; networkMismatch: boolean; onDeposit: (amount: string) => Promise<void>; onWithdraw: (amount: string) => Promise<void>; }> = {}) {
   return render(
     <I18nProvider>
       <VaultWithdrawPanel {...props} {...overrides} />
