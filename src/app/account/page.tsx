@@ -22,7 +22,6 @@ import {
 import {
   chainMandatesOf,
   sortVaultEventsNewestFirst,
-
   vaultEventLabel,
   vaultEventTone,
 } from "@/lib/chain";
@@ -91,6 +90,7 @@ import { VaultWithdrawPanel } from "@/components/VaultWithdrawPanel";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { confirmTitle } from "@/lib/confirm-title";
 import { observeContractRecord } from "@/lib/contract-compat";
+
 import { ContractVersionNotice } from "@/components/ContractVersionNotice";
 import { SyncLagIndicator } from "@/components/SyncLagIndicator";
 import { StaleDataNotice } from "@/components/StaleDataNotice";

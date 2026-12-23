@@ -49,7 +49,7 @@ describe("VaultWithdrawPanel", () => {
   });
 
   it("disables withdrawing while another action is busy", () => {
-    view({ busy: "deposit" as any });
+    view({ busy: "deposit" });
     expect((screen.getByRole("button", { name: /^Withdraw$/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
